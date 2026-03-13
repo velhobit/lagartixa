@@ -1,0 +1,181 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+
+    <style>
+      body {
+        background: transparent;
+        font-family: Arial, sans-serif;
+        margin: 0;
+      }
+
+      .container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        color: white;
+      }
+
+      .timer {
+        font-size: 90px;
+        font-weight: bold;
+        background: linear-gradient(90deg, #ff00cc, #7a00ff);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        text-shadow: 0 0 20px rgba(255, 0, 200, 0.6);
+      }
+
+      .stats {
+        display: flex;
+        gap: 40px;
+        font-size: 40px;
+      }
+
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+		
+		span{
+			color: #ccc;
+		}
+      }
+
+      .pulse {
+        animation: pulse 0.35s ease;
+      }
+
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.3);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <div id="timer" class="timer">00:00:00</div>
+
+      <div class="stats">
+        <div class="item">🪙 <span id="moedas">0</span></div>
+
+        <div class="item">❤️ <span id="likes">0</span></div>
+
+        <div class="item">🔁 <span id="shares">0</span></div>
+      </div>
+    </div>
+
+    <script>
+      let moedas = 0;
+      let likes = 0;
+      let shares = 0;
+
+      // CONFIGURAÇÃO
+      const segundosPorMoeda = tempoStringParaSegundos('00:03:00');
+      const segundosPorLike = tempoStringParaSegundos('00:00:01');
+      const segundosPorShare = tempoStringParaSegundos('00:01:00');
+
+      let tempoTotal = tempoStringParaSegundos('00:10:00');
+
+      const timer = document.getElementById('timer');
+      const elMoedas = document.getElementById('moedas');
+      const elLikes = document.getElementById('likes');
+      const elShares = document.getElementById('shares');
+
+      function animar(el) {
+        el.classList.remove('pulse');
+        void el.offsetWidth;
+        el.classList.add('pulse');
+      }
+
+      function formatarTempo(seg) {
+        const h = Math.floor(seg / 3600);
+        const m = Math.floor((seg % 3600) / 60);
+        const s = seg % 60;
+
+        return (
+          String(h).padStart(2, '0') +
+          ':' +
+          String(m).padStart(2, '0') +
+          ':' +
+          String(s).padStart(2, '0')
+        );
+      }
+
+      setInterval(() => {
+        if (tempoTotal > 0) {
+          tempoTotal--;
+        }
+
+        timer.textContent = formatarTempo(tempoTotal);
+      }, 1000);
+
+      function adicionarTempo(seg) {
+        tempoTotal += seg;
+        animar(timer);
+      }
+
+      function tempoStringParaSegundos(str) {
+        const partes = str.split(':').map(Number);
+
+        const h = partes[0] || 0;
+        const m = partes[1] || 0;
+        const s = partes[2] || 0;
+
+        return h * 3600 + m * 60 + s;
+      }
+
+      function conectar() {
+        const ws = new WebSocket('ws://localhost:3000');
+
+        ws.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+
+          if (data.tipo === 'gift') {
+            const qtd = data.quantidade || 1;
+            moedas += qtd;
+
+            elMoedas.textContent = moedas;
+            animar(elMoedas);
+
+            adicionarTempo(qtd * segundosPorMoeda);
+          }
+
+          if (data.tipo === 'like') {
+            const qtd = data.quantidade || 1;
+            likes += qtd;
+
+            elLikes.textContent = likes;
+            animar(elLikes);
+
+            adicionarTempo(qtd * segundosPorLike);
+          }
+
+          if (data.tipo === 'share') {
+            shares += 1;
+
+            elShares.textContent = shares;
+            animar(elShares);
+
+            adicionarTempo(segundosPorShare);
+          }
+        };
+
+        ws.onclose = () => {
+          setTimeout(conectar, 2000);
+        };
+      }
+
+      conectar();
+    </script>
+  </body>
+</html>
